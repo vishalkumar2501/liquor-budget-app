@@ -20,7 +20,7 @@ const sendOtp = async (req, res, next) => {
 
     const cleanPhone = phone.trim();
     // In production, integrate with SMS Gateway (e.g., Twilio, Gupshup, Fast2SMS)
-    const dummyOtp = '1234';
+    const dummyOtp = process.env.DUMMY_OTP || '1234';
 
     console.log(`[Auth] OTP generated for ${cleanPhone}: ${dummyOtp}`);
 
@@ -52,12 +52,13 @@ const verifyOtp = async (req, res, next) => {
 
     const cleanPhone = phone.trim();
     const cleanOtp = String(otp).trim();
+    const dummyOtp = process.env.DUMMY_OTP || '1234';
 
-    // Verify OTP against dummy OTP (1234)
-    if (cleanOtp !== '1234') {
+    // Verify OTP against dummy OTP
+    if (cleanOtp !== dummyOtp) {
       return res.status(400).json({
         success: false,
-        error: 'Invalid OTP. Please enter the valid code (1234).'
+        error: `Invalid OTP. Please enter the valid code (${dummyOtp}).`
       });
     }
 
