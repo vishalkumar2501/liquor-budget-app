@@ -69,7 +69,20 @@ async function runIntegrationTests() {
   }
 
   try {
-    // 1. Health check
+    // 1. Health and Discovery checks
+    await test('GET / returns 200 service discovery info', async () => {
+      const res = await makeRequest(server, { path: '/', method: 'GET' });
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(res.body.status, 'UP');
+      assert.strictEqual(res.body.name, 'Liquor Budget App Backend API');
+    });
+
+    await test('GET /health returns 200 UP', async () => {
+      const res = await makeRequest(server, { path: '/health', method: 'GET' });
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(res.body.status, 'UP');
+    });
+
     await test('GET /api/health returns 200 UP', async () => {
       const res = await makeRequest(server, { path: '/api/health', method: 'GET' });
       assert.strictEqual(res.status, 200);

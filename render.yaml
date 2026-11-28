@@ -1,0 +1,26 @@
+# Render Blueprint Specification for Liquor Budget Backend
+services:
+  - type: web
+    name: liquor-budget-backend
+    env: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 30d
+      - key: DUMMY_OTP
+        value: 1234
+      - key: CORS_ORIGIN
+        value: '*'

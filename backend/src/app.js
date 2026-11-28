@@ -18,7 +18,14 @@ const app = express();
 app.use(helmet());
 
 // Cross-Origin Resource Sharing
-app.use(cors());
+const corsOptions = {
+  origin: process.env.CORS_ORIGIN
+    ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim())
+    : '*',
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-idempotency-key']
+};
+app.use(cors(corsOptions));
 
 // HTTP request logger
 if (process.env.NODE_ENV !== 'test') {
@@ -29,15 +36,28 @@ if (process.env.NODE_ENV !== 'test') {
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Health Check Endpoint
-app.get('/api/health', (req, res) => {
+// Root Health & Service Discovery Endpoints (for Render health check & uptime monitoring)
+app.get('/', (req, res) => {
+  return res.status(200).json({
+    name: 'Liquor Budget App Backend API',
+    status: 'UP',
+    version: '1.0.0',
+    documentation: 'Liquor Budget & Expense Management API (India)',
+    healthCheck: '/api/health'
+  });
+});
+
+const healthHandler = (req, res) => {
   return res.status(200).json({
     status: 'UP',
     timestamp: new Date().toISOString(),
     uptimeSeconds: Math.floor(process.uptime()),
     environment: process.env.NODE_ENV || 'development'
   });
-});
+};
+
+app.get('/health', healthHandler);
+app.get('/api/health', healthHandler);
 
 // Mount API routes
 app.use('/api/auth', authRoutes);

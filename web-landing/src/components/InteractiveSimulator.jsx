@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { SCREENS } from "../data/screensData";
+import { executeWalletTopup, executePayment, verifyOtp } from "../services/api";
 import { 
   WalletIcon, 
   ScanIcon, 
@@ -62,6 +63,13 @@ export function InteractiveSimulator({ onShowToast }) {
     const newSpent = spentMonthly + amt;
     setSpentMonthly(newSpent);
 
+    // Seamless background backend call with offline fallback
+    executePayment({
+      amount: amt,
+      paymentMethod: payMethod.toUpperCase(),
+      shopName: "Royal Cellar, GK-2"
+    }).catch(() => {});
+
     if (onShowToast) {
       onShowToast(`Paid ₹${amt.toLocaleString("en-IN")} · Budget auto-deducted`);
     }
@@ -71,6 +79,10 @@ export function InteractiveSimulator({ onShowToast }) {
   // Handle wallet top-up
   const handleTopup = (amt) => {
     setWalletBalance((prev) => prev + amt);
+
+    // Seamless background backend call with offline fallback
+    executeWalletTopup(amt, "UPI").catch(() => {});
+
     if (onShowToast) {
       onShowToast(`Added ₹${amt.toLocaleString("en-IN")} via UPI · Not an expense`);
     }
@@ -175,7 +187,13 @@ export function InteractiveSimulator({ onShowToast }) {
                         </div>
                       </div>
 
-                      <button onClick={() => setActiveScreenId("dashboard")} className="ph-btn">
+                      <button 
+                        onClick={() => {
+                          verifyOtp("+91 98110 24680", "1234").catch(() => {});
+                          setActiveScreenId("dashboard");
+                        }} 
+                        className="ph-btn"
+                      >
                         Verify &amp; Continue →
                       </button>
 

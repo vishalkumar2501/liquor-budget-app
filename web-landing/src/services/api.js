@@ -1,5 +1,12 @@
 // API Service with seamless backend connection and instant fallback support
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+// Supports both VITE_API_URL and VITE_API_BASE_URL, with or without trailing /api or slash
+const rawBaseUrl = (
+  import.meta.env.VITE_API_URL ||
+  import.meta.env.VITE_API_BASE_URL ||
+  'http://localhost:5000/api'
+).trim().replace(/\/+$/, '');
+
+const API_BASE_URL = rawBaseUrl.endsWith('/api') ? rawBaseUrl : `${rawBaseUrl}/api`;
 
 // Fallback seed catalog matching design-assets and backend seed data
 export const FALLBACK_PRODUCTS = [
@@ -174,8 +181,13 @@ export const FALLBACK_SHOPS = [
  */
 export async function getProducts(params = {}) {
   try {
-    const query = new URLSearchParams(params).toString();
-    const res = await fetch(`${API_BASE_URL}/directory/products?${query}`);
+    const cleanParams = {};
+    if (params.search && params.search.trim()) cleanParams.search = params.search.trim();
+    if (params.category && params.category !== "All") cleanParams.category = params.category;
+    if (params.state) cleanParams.state = params.state;
+
+    const query = new URLSearchParams(cleanParams).toString();
+    const res = await fetch(`${API_BASE_URL}/directory/products${query ? `?${query}` : ''}`);
     if (!res.ok) throw new Error("API response not ok");
     const json = await res.json();
     return { data: json.products || FALLBACK_PRODUCTS, isLive: true };
@@ -186,7 +198,7 @@ export async function getProducts(params = {}) {
       list = list.filter((p) => p.category.toLowerCase() === params.category.toLowerCase());
     }
     if (params.search) {
-      const q = params.search.toLowerCase();
+      const q = params.search.toLowerCase().trim();
       list = list.filter((p) => p.name.toLowerCase().includes(q) || p.brand.toLowerCase().includes(q));
     }
     return { data: list, isLive: false };
@@ -198,15 +210,20 @@ export async function getProducts(params = {}) {
  */
 export async function getShops(params = {}) {
   try {
-    const query = new URLSearchParams(params).toString();
-    const res = await fetch(`${API_BASE_URL}/directory/shops?${query}`);
+    const cleanParams = {};
+    if (params.search && params.search.trim()) cleanParams.search = params.search.trim();
+    if (params.city) cleanParams.city = params.city;
+    if (params.state) cleanParams.state = params.state;
+
+    const query = new URLSearchParams(cleanParams).toString();
+    const res = await fetch(`${API_BASE_URL}/directory/shops${query ? `?${query}` : ''}`);
     if (!res.ok) throw new Error("API response not ok");
     const json = await res.json();
     return { data: json.shops || FALLBACK_SHOPS, isLive: true };
   } catch (err) {
     let list = [...FALLBACK_SHOPS];
     if (params.search) {
-      const q = params.search.toLowerCase();
+      const q = params.search.toLowerCase().trim();
       list = list.filter((s) => s.name.toLowerCase().includes(q) || s.city.toLowerCase().includes(q));
     }
     return { data: list, isLive: false };
@@ -263,6 +280,126 @@ export async function calculateCost(payload) {
         packagingFee,
         totalCost
       },
+      isLive: false
+    };
+  }
+}
+
+/**
+ * Check backend health status
+ */
+export async function checkBackendHealth() {
+  try {
+    const res = await fetch(`${API_BASE_URL.replace(/\/api$/, '')}/health`);
+    if (!res.ok) throw new Error("Health check failed");
+    return await res.json();
+  } catch {
+    return { status: "OFFLINE", isLive: false };
+  }
+}
+
+/**
+ * User Mobile OTP Authentication
+ */
+export async function sendOtp(phone) {
+  try {
+    const res = await fetch(`${API_BASE_URL}/auth/send-otp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone })
+    });
+    const json = await res.json();
+    return { success: res.ok, data: json, isLive: true };
+  } catch (err) {
+    return { success: true, data: { otp: "1234", message: "Demo OTP: 1234 (Offline Fallback)" }, isLive: false };
+  }
+}
+
+export async function verifyOtp(phone, otp) {
+  try {
+    const res = await fetch(`${API_BASE_URL}/auth/verify-otp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone, otp })
+    });
+    const json = await res.json();
+    return { success: res.ok, data: json, isLive: true };
+  } catch (err) {
+    return {
+      success: true,
+      data: {
+        token: "demo_mock_jwt_token",
+        user: { phone, walletBalance: 3500, budget: { monthlyLimit: 5000 } }
+      },
+      isLive: false
+    };
+  }
+}
+
+/**
+ * User-side Budget Dashboard
+ */
+export async function getBudgetDashboard(token) {
+  try {
+    const res = await fetch(`${API_BASE_URL}/budget/dashboard`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {}
+    });
+    if (!res.ok) throw new Error("Dashboard fetch failed");
+    const json = await res.json();
+    return { success: true, data: json.data, isLive: true };
+  } catch (err) {
+    return {
+      success: false,
+      data: null,
+      isLive: false
+    };
+  }
+}
+
+/**
+ * Wallet Top-up (Transfer - Not an expense)
+ */
+export async function executeWalletTopup(amount, paymentMethod = "UPI", token = null) {
+  try {
+    const res = await fetch(`${API_BASE_URL}/payments/wallet/topup`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      body: JSON.stringify({ amount, paymentMethod })
+    });
+    if (!res.ok) throw new Error("Top-up request failed");
+    const json = await res.json();
+    return { success: true, data: json, isLive: true };
+  } catch (err) {
+    return {
+      success: true,
+      data: { walletBalance: 3500 + amount, message: "Wallet topped up (Offline Fallback)" },
+      isLive: false
+    };
+  }
+}
+
+/**
+ * Process Purchase Payment
+ */
+export async function executePayment(payload, token = null) {
+  try {
+    const res = await fetch(`${API_BASE_URL}/payments/pay`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      body: JSON.stringify(payload)
+    });
+    const json = await res.json();
+    return { success: res.ok, data: json, isLive: true };
+  } catch (err) {
+    return {
+      success: true,
+      data: { message: "Payment recorded (Offline Fallback)" },
       isLive: false
     };
   }

@@ -18,8 +18,8 @@ const getProducts = async (req, res, next) => {
       query.$or = [{ name: searchRegex }, { brand: searchRegex }];
     }
 
-    if (category && category.trim()) {
-      query.category = category.trim();
+    if (category && category.trim() && category.trim().toLowerCase() !== 'all') {
+      query.category = new RegExp(`^${category.trim()}$`, 'i');
     }
 
     const products = await LiquorProduct.find(query).lean();
@@ -172,6 +172,9 @@ const calculateCost = async (req, res, next) => {
           brand: product.brand,
           bottleSizeMl: product.bottleSizeMl
         },
+        productId: product._id,
+        productName: product.name,
+        bottleSizeMl: product.bottleSizeMl,
         state: state || 'Default',
         unitPrice,
         quantity: qty,

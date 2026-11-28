@@ -150,7 +150,7 @@ export function CostCalculatorPreview({ onShowToast }) {
               <div>
                 <div style={{ display: "flex", justifyContent: "space-between", padding: "10px 0", borderBottom: "1px solid var(--line)" }}>
                   <span style={{ color: "var(--ink-2)" }}>Product</span>
-                  <b>{calculation.productName} ({calculation.bottleSizeMl}ml)</b>
+                  <b>{(calculation.productName || calculation.product?.name)} ({(calculation.bottleSizeMl || calculation.product?.bottleSizeMl)}ml)</b>
                 </div>
 
                 <div style={{ display: "flex", justifyContent: "space-between", padding: "10px 0", borderBottom: "1px solid var(--line)" }}>
